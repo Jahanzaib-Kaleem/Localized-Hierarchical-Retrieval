@@ -1,4 +1,5 @@
 pub mod admin;
+pub mod attached;
 pub mod bitmap;
 pub mod bitslice_postings;
 pub mod builder;

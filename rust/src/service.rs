@@ -723,6 +723,21 @@ async fn query(State(state): State<ServiceState>, headers: HeaderMap, Json(paylo
     let cache = Arc::clone(&state.dataset_cache);
     let cache_bucket = bucket.clone();
     state.metrics.queries.fetch_add(1, Ordering::Relaxed);
+    if crate::attached::attached_summary(&root).is_some() {
+        // Attached Parquet buckets have no native generations; serve the query
+        // through the same bounded DuckDB worker the MCP tools use.
+        let data_root = state.root.clone();
+        let attached_bucket = bucket.clone();
+        let attached_request = request.clone();
+        let attached_timeout_ms = request.timeout_ms.unwrap_or(state.config.max_query_timeout_ms);
+        let attached = tokio::task::spawn_blocking(move || -> io::Result<Value> {
+            crate::attached::attached_query(&data_root, &attached_bucket, &attached_request, attached_timeout_ms)
+        })
+        .await
+        .map_err(|e| join_error(guard.request_id, e))?
+        .map_err(|error| ApiError::new(io_status(&error), guard.request_id, error.to_string()))?;
+        return Ok(Json(json!({"request_id":guard.request_id,"bucket":bucket,"result":crate::attached::normalize_query_result(attached)})));
+    }
     let result = tokio::task::spawn_blocking(move || -> io::Result<_> {
         let dataset = cached_dataset(&cache, &cache_bucket, &root)?;
         let indexes = planner_indexes_for_request(&dataset, &request_copy)?;
@@ -749,6 +764,14 @@ async fn dataset_schema(
 ) -> Result<Json<Value>, ApiError> {
     let guard = begin_request(&state, &headers, ServiceRole::Read).await?;
     let root = selected_bucket_root(&state, &selector.bucket, guard.request_id)?;
+    if crate::attached::attached_summary(&root).is_some() {
+        let data_root = state.root.clone();
+        let result = tokio::task::spawn_blocking(move || crate::attached::attached_schema(&data_root))
+            .await
+            .map_err(|error| join_error(guard.request_id, error))?
+            .map_err(|error| ApiError::new(io_status(&error), guard.request_id, error.to_string()))?;
+        return Ok(Json(json!({"request_id":guard.request_id,"bucket":selector.bucket,"result":result})));
+    }
     let cache = Arc::clone(&state.dataset_cache);
     let cache_bucket = selector.bucket.clone();
     let result = tokio::task::spawn_blocking(move || {
