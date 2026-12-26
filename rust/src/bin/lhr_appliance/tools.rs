@@ -274,7 +274,9 @@ pub(super) fn tool_ok(outcome: ToolOutcome) -> Value {
     match outcome {
         ToolOutcome::Json(value) => {
             let text = serde_json::to_string(&value).unwrap_or_else(|_| "{}".into());
-            json!({"content":[{"type":"text","text":text}],"structuredContent":value,"isError":false})
+            // MCP requires structuredContent to be a JSON object; wrap top-level arrays.
+            let structured = if value.is_array() { json!({"items":value}) } else { value };
+            json!({"content":[{"type":"text","text":text}],"structuredContent":structured,"isError":false})
         }
         ToolOutcome::ResourceLink { structured, uri, name, mime_type, description } => {
             let text = serde_json::to_string(&structured).unwrap_or_else(|_| "{}".into());

@@ -16,27 +16,7 @@ pub const DEFAULT_BUCKET: &str = "default";
 const BUCKETS_DIR: &str = "buckets";
 const BUCKET_META: &str = ".bucket.json";
 const BUCKET_FORMAT: &str = "LHR-BUCKET/1";
-const PARQUET_ATTACHMENT_MARKER: &str = ".parquet_attachment.json";
-const PARQUET_ATTACHMENT_FORMAT: &str = "LHR-ATTACHED-PARQUET/1";
-
-/// Summary of an operator-attached read-only Parquet source, mirroring the
-/// appliance manifest so every surface (REST and MCP) reports the same facts.
-#[derive(Debug, Deserialize)]
-struct AttachedParquetSummary {
-    format: String,
-    row_count: u64,
-    columns: usize,
-    source_bytes: u64,
-}
-
-fn attached_parquet_summary(bucket_root: &Path) -> Option<AttachedParquetSummary> {
-    let bytes = fs::read(bucket_root.join(PARQUET_ATTACHMENT_MARKER)).ok()?;
-    let manifest: AttachedParquetSummary = serde_json::from_slice(&bytes).ok()?;
-    if manifest.format != PARQUET_ATTACHMENT_FORMAT {
-        return None;
-    }
-    Some(manifest)
-}
+use crate::attached::attached_summary as attached_parquet_summary;
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message.into())

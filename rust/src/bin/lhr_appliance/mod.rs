@@ -231,6 +231,9 @@ fn stamp_modern(mut result: Value, modern: bool) -> Value {
         return result;
     }
     if let Some(object) = result.as_object_mut() {
+        // Protocol revision 2026-07-28 requires every result to declare its
+        // resultType; LHR answers are always complete, never paginated streams.
+        object.insert("resultType".into(), json!("complete"));
         let meta = object.entry("_meta").or_insert_with(|| json!({}));
         if let Some(meta) = meta.as_object_mut() {
             meta.insert("io.modelcontextprotocol/serverInfo".into(), server_meta());
