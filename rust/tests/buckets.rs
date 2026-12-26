@@ -161,3 +161,4 @@ fn legacy_default_and_named_bucket_workflows_are_compatible() {
     assert_eq!(combined.rows, 3);
     assert_eq!(dataset_stats(bucket_root(root.path(), "combined").unwrap()).unwrap().rows, 3);
 }
+
